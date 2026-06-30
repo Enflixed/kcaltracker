@@ -891,7 +891,7 @@
 
     let config = {
       serverUrl: localStorage.getItem('kcaltrack_server_url') || '',
-      apiKey: localStorage.getItem('kcaltrack_api_key') || 'Nutrilog2026!'
+      apiKey: localStorage.getItem('kcaltrack_api_key') || ''
     };
     let currentDate = new Date().toISOString().split('T')[0];
     let currentCat = 'breakfast';
@@ -1301,9 +1301,9 @@
 
     els.saveSettingsBtn.addEventListener('click', async () => {
       localStorage.setItem('kcaltrack_server_url', els.serverUrlInput.value.trim());
-      localStorage.setItem('kcaltrack_api_key', els.apiKeyInput.value.trim() || 'Nutrilog2026!');
+      localStorage.setItem('kcaltrack_api_key', els.apiKeyInput.value.trim() || '');
       config.serverUrl = els.serverUrlInput.value.trim();
-      config.apiKey = els.apiKeyInput.value.trim() || 'Nutrilog2026!';
+      config.apiKey = els.apiKeyInput.value.trim() || '';
       els.settingsOverlay.classList.remove('show');
       await loadDay(currentDate);
       renderFoodList();

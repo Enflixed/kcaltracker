@@ -9,7 +9,11 @@ const app = express();
 const PORT = 3000;
 
 // API Key authentication
-const API_KEY = process.env.NUTRILOG_API_KEY || 'Nutrilog2026!';
+const API_KEY = process.env.NUTRILOG_API_KEY;
+if (!API_KEY) {
+  console.error('ERROR: NUTRILOG_API_KEY environment variable is required');
+  process.exit(1);
+}
 
 // Middleware
 app.use(cors());
