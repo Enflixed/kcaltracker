@@ -324,15 +324,6 @@ kcaltrack/
 │   └── app/src/main/assets/public/
 │       └── index.html  # Copied for APK build
 └── KalorienTrack-debug.apk
-```
-
----
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `NUTRILOG_API_KEY` | `Nutrilog2026!` | API authentication key |
 
 ---
 
