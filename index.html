@@ -1,0 +1,2140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>KalorienTrack</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0d0d0d;
+      --bg2:#141414;
+      --bg3:#1a1a1a;
+      --text:#f5f5f5;
+      --text2:#888;
+      --accent:#3b82f6;
+      --kcal:#f97316;
+      --protein:#22c55e;
+      --fat:#ec4899;
+      --carbs:#6366f1;
+    }
+    body{font-family:-apple-system,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased}
+    .app{max-width:480px;margin:0 auto;padding:0 16px 80px}
+
+    /* Header */
+    header{display:flex;justify-content:space-between;align-items:center;padding:16px 0;position:sticky;top:0;background:var(--bg);z-index:10}
+    header h1{font-size:20px;font-weight:700;letter-spacing:-0.5px}
+    .sync-dot{width:8px;height:8px;border-radius:50%;background:var(--protein)}
+    .sync-dot.error{background:#ef4444}
+    .sync-dot.syncing{background:#eab308;animation:pulse 1s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+    .settings-btn{background:none;border:none;color:var(--text2);font-size:24px;padding:4px;cursor:pointer}
+
+    /* Screen visibility */
+    .screen{display:none}
+    .screen.active{display:block}
+
+    /* ============ DASHBOARD ============ */
+    .dash-goal{margin-bottom:20px}
+    .dash-goal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .dash-goal-title{font-size:13px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px}
+    .dash-goal-badge{display:flex;gap:8px}
+    .goal-badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600;cursor:pointer;border:none;background:var(--bg2);color:var(--text2);transition:all 0.2s}
+    .goal-badge.active{background:var(--accent);color:#fff}
+    .goal-badge:active{transform:scale(0.96)}
+
+    .dash-targets{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+    .target-card{background:var(--bg2);border-radius:12px;padding:16px;text-align:center}
+    .target-card .t-val{font-size:22px;font-weight:700;color:var(--kcal)}
+    .target-card .t-lbl{font-size:12px;color:var(--text2);margin-top:4px}
+    .target-card.protein .t-val{color:var(--protein)}
+    .target-card.fat .t-val{color:var(--fat)}
+    .target-card.carbs .t-val{color:var(--carbs)}
+
+    .dash-progress{margin-bottom:20px}
+    .progress-bar-wrap{margin-bottom:16px}
+    .progress-label{display:flex;justify-content:space-between;font-size:13px;color:var(--text2);margin-bottom:8px}
+    .progress-bar{height:8px;background:#222;border-radius:4px;overflow:hidden}
+    .progress-fill{height:100%;border-radius:4px;transition:width 0.3s}
+    .progress-fill.kcal{background:var(--kcal)}
+    .progress-fill.protein{background:var(--protein)}
+    .progress-fill.fat{background:var(--fat)}
+    .progress-fill.carbs{background:var(--carbs)}
+
+    .dash-today{background:var(--bg2);border-radius:12px;padding:16px;margin-bottom:16px}
+    .dash-today-title{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text)}
+    .dash-macro-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #222}
+    .dash-macro-row:last-child{border-bottom:none}
+    .dash-macro-name{font-size:14px;color:var(--text)}
+    .dash-macro-val{font-size:14px;font-weight:600}
+    .dash-macro-val.kcal{color:var(--kcal)}
+    .dash-macro-val.protein{color:var(--protein)}
+    .dash-macro-val.fat{color:var(--fat)}
+    .dash-macro-val.carbs{color:var(--carbs)}
+
+    .dash-weight{margin-top:8px}
+    .weight-info{display:flex;justify-content:space-between;align-items:center}
+    .weight-current{font-size:28px;font-weight:700;color:var(--text)}
+    .weight-unit{font-size:14px;color:var(--text2);margin-left:4px}
+    .weight-change{font-size:13px;padding:4px 10px;border-radius:6px}
+    .weight-change.up{background:#22c55e20;color:#22c55e}
+    .weight-change.down{background:#ef444420;color:#ef4444}
+    .weight-change.neutral{background:#222;color:var(--text2)}
+    .weight-chart{min-height:80px;margin-top:12px;display:flex;align-items:flex-end;gap:3px}
+    .w-bar{flex:1;background:var(--bg3);border-radius:2px;min-height:4px;transition:height 0.3s}
+
+    /* ============ LOG SCREEN ============ */
+    .date-nav{display:flex;align-items:center;justify-content:center;gap:16px;padding:12px 0;margin-bottom:8px}
+    .date-nav button{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;padding:8px}
+    .date-nav .date{font-size:15px;font-weight:600;color:var(--text)}
+    .today-btn{font-size:12px;color:var(--accent);background:none;border:none;cursor:pointer;padding:4px 8px;border-radius:6px}
+    .today-btn:hover{background:#1a1a1a}
+
+    .macros{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:#222;border-radius:12px;overflow:hidden;margin-bottom:24px}
+    .macro{flex:1;padding:16px 8px;text-align:center;background:var(--bg2)}
+    .macro .val{font-size:20px;font-weight:700}
+    .macro .lbl{font-size:11px;color:var(--text2);margin-top:4px;text-transform:uppercase;letter-spacing:0.5px}
+    .macro.kcal .val{color:var(--kcal)}
+    .macro.protein .val{color:var(--protein)}
+    .macro.fat .val{color:var(--fat)}
+    .macro.carbs .val{color:var(--carbs)}
+
+    .cat-tabs{display:flex;gap:4px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px}
+    .cat-tabs::-webkit-scrollbar{display:none}
+    .cat-tab{flex-shrink:0;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:500;background:var(--bg2);color:var(--text2);border:none;cursor:pointer;transition:all 0.2s}
+    .cat-tab.active{background:var(--accent);color:#fff}
+    .cat-tab:hover:not(.active){background:var(--bg3)}
+
+    .search-wrap{position:relative;margin-bottom:16px}
+    .search-input{width:100%;padding:14px 16px;background:var(--bg2);border:1px solid #222;border-radius:12px;font-size:16px;color:var(--text);outline:none;transition:border-color 0.2s}
+    .search-input::placeholder{color:#444}
+    .search-input:focus{border-color:var(--accent)}
+    .search-btn{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:var(--accent);border:none;color:#fff;padding:8px 14px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
+
+    .search-results{position:absolute;top:100%;left:0;right:0;background:var(--bg2);border:1px solid #222;border-radius:12px;margin-top:8px;max-height:320px;overflow-y:auto;z-index:20;display:none}
+    .search-results.show{display:block}
+    .result-item{padding:14px 16px;border-bottom:1px solid #1a1a1a;cursor:pointer}
+    .result-item:last-child{border-bottom:none}
+    .result-item:hover{background:#1a1a1a}
+    .result-name{font-size:15px;font-weight:500;margin-bottom:4px}
+    .result-info{font-size:13px;color:var(--text2)}
+    .result-info span{margin-right:12px}
+    .no-results{padding:20px;text-align:center;color:var(--text2);font-size:14px}
+
+    .portion-box{background:var(--bg2);border:1px solid #222;border-radius:12px;padding:16px;margin-bottom:16px;display:none}
+    .portion-box.show{display:block}
+    .portion-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .portion-name{font-size:15px;font-weight:600}
+    .portion-close{background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer}
+    .portion-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .portion-input{width:80px;padding:10px;background:var(--bg);border:1px solid #333;border-radius:8px;font-size:18px;text-align:center;color:var(--text);outline:none}
+    .portion-unit{color:var(--text2);font-size:14px}
+    .portion-preview{display:flex;gap:16px;margin-bottom:16px}
+    .portion-preview span{font-size:13px;color:var(--text2)}
+    .portion-preview strong{color:var(--text)}
+    .portion-add{width:100%;padding:14px;background:var(--accent);border:none;border-radius:10px;font-size:15px;font-weight:600;color:#fff;cursor:pointer}
+
+    .food-list{background:var(--bg2);border-radius:12px;overflow:hidden;min-height:200px}
+    .food-list-header{padding:16px 16px 12px;font-size:13px;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid #1a1a1a}
+    .food-item{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #1a1a1a}
+    .food-item:last-child{border-bottom:none}
+    .food-info{flex:1;min-width:0}
+    .food-name{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .food-meta{font-size:12px;color:var(--text2);margin-top:2px}
+    .food-macros{text-align:right;margin-right:12px}
+    .food-kcal{font-size:15px;font-weight:700;color:var(--kcal)}
+    .food-macro-detail{font-size:11px;color:var(--text2);margin-top:2px}
+    .food-del{background:none;border:none;color:#333;font-size:18px;cursor:pointer;padding:4px 8px}
+    .food-del:hover{color:#ef4444}
+    .empty-cat{padding:40px 20px;text-align:center;color:var(--text2);font-size:14px}
+
+    /* ============ WEIGHT SCREEN ============ */
+    .weight-section{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:16px}
+    .weight-section-title{font-size:14px;font-weight:600;color:var(--text2);margin-bottom:16px;text-transform:uppercase;letter-spacing:0.5px}
+    .weight-input-row{display:flex;gap:10px;align-items:center;margin-bottom:16px}
+    .weight-input{flex:1;padding:14px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:20px;color:var(--text);text-align:center;outline:none}
+    .weight-input:focus{border-color:var(--accent)}
+    .weight-save{background:var(--accent);border:none;color:#fff;padding:14px 24px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+    .weight-save:active{transform:scale(0.96)}
+
+    .weight-entry{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #222}
+    .weight-entry:last-child{border-bottom:none}
+    .weight-entry-date{font-size:14px;color:var(--text2)}
+    .weight-entry-val{font-size:16px;font-weight:700;color:var(--text)}
+    .weight-entry-del{background:none;border:none;color:#333;font-size:16px;cursor:pointer;padding:4px 8px}
+    .weight-entry-del:hover{color:#ef4444}
+
+    .weight-chart-area{margin-top:20px}
+    .weight-chart-label{font-size:12px;color:var(--text2);margin-bottom:8px}
+    .weight-bars{display:flex;align-items:flex-end;gap:4px;height:100px}
+    .w-bar{flex:1;background:var(--accent);border-radius:3px 3px 0 0;opacity:0.7;transition:height 0.3s;min-height:4px}
+
+    /* ============ PROFILE SCREEN ============ */
+    .profile-section{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:16px}
+    .profile-section-title{font-size:14px;font-weight:600;color:var(--text2);margin-bottom:16px;text-transform:uppercase;letter-spacing:0.5px}
+    .profile-row{display:flex;gap:10px;margin-bottom:12px}
+    .profile-row.full{flex-direction:column}
+    .profile-label{font-size:13px;color:var(--text2);margin-bottom:6px}
+    .profile-input{flex:1;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:15px;color:var(--text);outline:none}
+    .profile-input:focus{border-color:var(--accent)}
+    .profile-input.small{text-align:center}
+
+    .profile-select{display:flex;gap:6px;margin-bottom:12px}
+    .profile-select select{flex:1;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:14px;color:var(--text);outline:none;cursor:pointer}
+
+    .goal-select{display:flex;gap:8px}
+    .goal-opt{flex:1;padding:16px 8px;border-radius:12px;background:var(--bg);border:2px solid #222;text-align:center;cursor:pointer;transition:all 0.2s}
+    .goal-opt:hover{border-color:#444}
+    .goal-opt.active{border-color:var(--accent);background:rgba(59,130,246,0.1)}
+    .goal-opt-icon{font-size:24px;margin-bottom:4px}
+    .goal-opt-name{font-size:13px;font-weight:600;color:var(--text)}
+    .goal-opt-desc{font-size:11px;color:var(--text2);margin-top:2px}
+
+    .calc-btn{width:100%;padding:16px;background:var(--accent);border:none;border-radius:12px;font-size:15px;font-weight:600;color:#fff;cursor:pointer;margin-top:8px}
+    .calc-btn:active{transform:scale(0.98)}
+
+    .profile-result{background:var(--bg);border-radius:10px;padding:16px;margin-top:16px;display:none}
+    .profile-result.show{display:block}
+    .profile-result-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #222}
+    .profile-result-row:last-child{border-bottom:none}
+    .profile-result-label{font-size:14px;color:var(--text2)}
+    .profile-result-val{font-size:14px;font-weight:700;color:var(--kcal)}
+    .profile-result-val.bmr{color:var(--text)}
+    .profile-result-val.protein{color:var(--protein)}
+    .profile-result-val.fat{color:var(--fat)}
+    .profile-result-val.carbs{color:var(--carbs)}
+
+    /* ============ STATS SCREEN ============ */
+    .stats-header{margin-bottom:20px}
+    .stats-period-tabs{display:flex;gap:8px}
+    .period-tab{flex:1;padding:12px;background:var(--bg2);border:2px solid #222;border-radius:10px;font-size:14px;font-weight:600;color:var(--text2);cursor:pointer;transition:all 0.2s;text-align:center}
+    .period-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+    .stats-summary{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:16px}
+    .stats-summary-title{font-size:14px;font-weight:600;color:var(--text2);margin-bottom:16px}
+    .stats-summary-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+    .stats-sum-item{text-align:center}
+    .stats-sum-val{font-size:18px;font-weight:700;color:var(--kcal)}
+    .stats-sum-item:nth-child(2) .stats-sum-val{color:var(--protein)}
+    .stats-sum-item:nth-child(3) .stats-sum-val{color:var(--fat)}
+    .stats-sum-item:nth-child(4) .stats-sum-val{color:var(--carbs)}
+    .stats-sum-lbl{font-size:11px;color:var(--text2);margin-top:4px}
+    .stats-avg{font-size:12px;color:var(--text2);text-align:center;margin-top:8px}
+    .stats-days{display:flex;flex-direction:column;gap:8px}
+    .stats-day-row{display:flex;align-items:center;gap:12px;background:var(--bg2);border-radius:10px;padding:14px;cursor:pointer;transition:background 0.2s}
+    .stats-day-row:hover{background:var(--bg3)}
+    .stats-day-icon{font-size:18px;width:32px;text-align:center}
+    .stats-day-info{flex:1}
+    .stats-day-name{font-size:14px;font-weight:600;color:var(--text)}
+    .stats-day-date{font-size:12px;color:var(--text2)}
+    .stats-day-macros{display:flex;gap:16px;font-size:13px;color:var(--text2)}
+    .stats-day-kcal{font-weight:700;color:var(--kcal)}
+    .stats-day-detail{background:var(--bg2);border-radius:12px;padding:20px}
+    .stats-detail-title{font-size:16px;font-weight:700;margin-bottom:16px}
+    .stats-detail-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #222}
+    .stats-detail-row:last-child{border-bottom:none}
+    .stats-detail-label{font-size:14px;color:var(--text2)}
+    .stats-detail-val{font-size:14px;font-weight:700}
+    .stats-empty{padding:40px 20px;text-align:center;color:var(--text2);font-size:14px}
+    .stats-goal-row{display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+    .stats-goal-label{font-size:14px;color:var(--text2)}
+    .stats-goal-val{font-size:14px;font-weight:700;color:var(--kcal)}
+    .stats-back-btn{background:var(--bg2);border:none;color:var(--accent);padding:12px 16px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:16px;width:100%;text-align:center}
+    .stats-back-btn:active{background:var(--bg3)}
+    .stats-detail-bar{display:flex;gap:4px;height:6px;border-radius:3px;margin-top:8px}
+    .stats-detail-bar-fill{height:100%;border-radius:3px}
+    .stats-detail-bar-fill.kcal{background:var(--kcal)}
+    .stats-detail-bar-fill.protein{background:var(--protein)}
+    .stats-detail-bar-fill.fat{background:var(--fat)}
+    .stats-detail-bar-fill.carbs{background:var(--carbs)}
+
+    /* Analysis Screen */
+    .analyse-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    .analyse-title{font-size:20px;font-weight:700}
+    .analyse-next{font-size:12px;color:var(--text2);background:var(--bg2);padding:6px 12px;border-radius:20px}
+    .analyse-section{margin-bottom:24px}
+    .analyse-section-title{font-size:14px;color:var(--text2);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.5px}
+    .analyse-card{background:var(--bg2);border-radius:12px;padding:16px}
+    .analyse-loading{color:var(--text2);font-size:14px;text-align:center;padding:20px}
+    .analyse-empty{color:var(--text2);font-size:14px;text-align:center;padding:20px}
+    .analyse-empty span{display:block;margin-top:8px;font-size:12px;opacity:0.7}
+    .analyse-date{font-size:12px;color:var(--text2);margin-bottom:12px}
+    .analyse-text{font-size:14px;line-height:1.5;margin-bottom:14px}
+    .analyse-score{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+    .analyse-score-bar{flex:1;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+    .analyse-score-fill{height:100%;border-radius:3px;transition:width 0.3s}
+    .analyse-score-val{font-size:14px;font-weight:700;min-width:40px;text-align:right}
+    .analyse-suggestions{background:var(--bg);border-radius:8px;padding:12px}
+    .analyse-suggestions-title{font-size:12px;color:var(--text2);margin-bottom:8px;text-transform:uppercase}
+    .analyse-suggestion{display:flex;gap:8px;font-size:13px;margin-bottom:6px;line-height:1.4}
+    .analyse-suggestion:last-child{margin-bottom:0}
+    .analyse-suggestion::before{content:"→";color:var(--accent);flex-shrink:0}
+
+    /* ============ TRAINING SCREEN ============ */
+    .train-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    .train-title{font-size:20px;font-weight:700}
+    .train-add-btn{background:var(--accent);border:none;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+    .train-add-btn:active{transform:scale(0.96)}
+
+    .train-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+    .train-summary-card{background:var(--bg2);border-radius:12px;padding:16px;text-align:center}
+    .train-summary-val{font-size:22px;font-weight:700;color:var(--accent)}
+    .train-summary-lbl{font-size:12px;color:var(--text2);margin-top:4px}
+
+    .train-workout-card{background:var(--bg2);border-radius:12px;padding:16px;margin-bottom:12px;cursor:pointer;transition:background 0.2s}
+    .train-workout-card:hover{background:var(--bg3)}
+    .train-workout-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+    .train-workout-date{font-size:15px;font-weight:600}
+    .train-workout-type{font-size:12px;background:var(--bg);padding:4px 10px;border-radius:20px;color:var(--text2)}
+    .train-workout-meta{font-size:13px;color:var(--text2)}
+    .train-workout-exercises{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+    .train-exercise-tag{background:var(--bg);padding:4px 10px;border-radius:6px;font-size:12px;color:var(--text2)}
+    .train-empty{padding:40px 20px;text-align:center;color:var(--text2);font-size:14px}
+
+    .train-workout-detail{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:16px}
+    .train-detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+    .train-detail-title{font-size:16px;font-weight:700}
+    .train-detail-back{background:none;border:none;color:var(--accent);font-size:14px;cursor:pointer}
+    .train-detail-meta{display:flex;gap:16px;font-size:13px;color:var(--text2);margin-bottom:16px}
+    .train-detail-meta span{display:flex;align-items:center;gap:4px}
+    .train-exercise-row{display:grid;grid-template-columns:1fr 70px 30px;align-items:center;padding:12px 0;border-bottom:1px solid #222;cursor:pointer}
+    .train-exercise-row:last-child{border-bottom:none}
+    .train-exercise-row:hover{background:rgba(255,255,255,0.03)}
+    .train-ex-name{font-size:14px;font-weight:500;min-width:0;padding-right:12px}
+    .train-ex-details{font-size:12px;color:var(--text2);margin-top:2px}
+    .train-ex-weight{font-size:14px;font-weight:700;color:var(--accent);text-align:right;padding-right:8px}
+    .train-ex-del{background:none;border:none;color:#333;font-size:16px;cursor:pointer;padding:4px 8px}
+    .train-ex-del:hover{color:#ef4444}
+    .train-date-input{background:var(--bg);border:1px solid #333;border-radius:8px;padding:6px 10px;font-size:13px;color:var(--text);color-scheme:dark;cursor:pointer}
+    .train-no-exercises{padding:20px;text-align:center;color:var(--text2);font-size:13px}
+    .train-add-ex-btn{width:100%;padding:14px;background:var(--bg2);border:2px dashed var(--accent);border-radius:10px;font-size:14px;color:var(--accent);cursor:pointer;margin-top:12px;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+    .train-add-ex-btn:hover{background:rgba(59,130,246,0.1)}
+    .train-exercise-scroll{max-height:calc(100vh - 320px);overflow-y:auto;margin-bottom:4px}
+    .train-detail-copy{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px 6px}
+    .train-detail-copy:hover{color:var(--accent)}
+    .train-detail-del{background:none;border:none;color:var(--text2);font-size:18px;cursor:pointer;padding:4px 6px}
+    .train-detail-del:hover{color:#ef4444}
+
+    /* Workout type selector */
+    .workout-type-select{display:flex;gap:8px;margin-bottom:16px}
+    .workout-type-btn{flex:1;padding:12px;background:var(--bg);border:2px solid #222;border-radius:10px;font-size:13px;font-weight:600;color:var(--text2);cursor:pointer;transition:all 0.2s;text-align:center}
+    .workout-type-btn:hover{border-color:#444}
+    .workout-type-btn.active{border-color:var(--accent);background:rgba(59,130,246,0.1);color:var(--accent)}
+
+    /* Exercise picker */
+    .ex-picker{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100;display:none;flex-direction:column}
+    .ex-picker.show{display:flex}
+    .ex-picker-header{display:flex;justify-content:space-between;align-items:center;padding:16px;background:var(--bg2);border-bottom:1px solid #222}
+    .ex-picker-title{font-size:16px;font-weight:700}
+    .ex-picker-close{background:none;border:none;color:var(--text2);font-size:24px;cursor:pointer}
+    .ex-picker-search{padding:12px 16px;background:var(--bg2);border-bottom:1px solid #222}
+    .ex-picker-search input{width:100%;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:14px;color:var(--text);outline:none}
+    .ex-picker-cats{display:flex;gap:6px;padding:12px 16px;overflow-x:auto;flex-shrink:0}
+    .ex-picker-cat{flex-shrink:0;padding:8px 14px;border-radius:20px;background:var(--bg2);border:none;font-size:12px;color:var(--text2);cursor:pointer}
+    .ex-picker-cat.active{background:var(--accent);color:#fff}
+    .ex-picker-list{flex:1;overflow-y:auto;padding:8px 16px}
+    .ex-picker-item{padding:14px;background:var(--bg2);border-radius:10px;margin-bottom:8px;cursor:pointer}
+    .ex-picker-item:hover{background:var(--bg3)}
+    .ex-picker-item-name{font-size:14px;font-weight:600;margin-bottom:4px}
+    .ex-picker-item-meta{font-size:12px;color:var(--text2)}
+
+    /* Exercise input form */
+    .ex-form{background:var(--bg2);border-radius:12px;padding:20px;margin-bottom:16px}
+    .ex-form-title{font-size:14px;font-weight:600;color:var(--text2);margin-bottom:16px;text-transform:uppercase}
+    .ex-form-row{display:flex;gap:10px;margin-bottom:12px}
+    .ex-form-field{flex:1}
+    .ex-form-label{font-size:12px;color:var(--text2);margin-bottom:6px}
+    .ex-form-input{width:100%;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:15px;color:var(--text);text-align:center;outline:none}
+    .ex-form-input:focus{border-color:var(--accent)}
+    .ex-form-save{width:100%;padding:14px;background:var(--accent);border:none;border-radius:10px;font-size:15px;font-weight:600;color:#fff;cursor:pointer;margin-top:8px}
+    .ex-form-save:active{transform:scale(0.98)}
+
+    /* Modal for new workout */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+    .modal-overlay.show{display:flex}
+    .modal-box{background:var(--bg2);border-radius:16px;padding:24px;width:100%;max-width:400px;border:1px solid #222}
+    .modal-title{font-size:18px;font-weight:700;margin-bottom:20px}
+    .modal-row{display:flex;gap:10px;margin-bottom:12px}
+    .modal-label{font-size:13px;color:var(--text2);margin-bottom:6px}
+    .modal-input{flex:1;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:15px;color:var(--text);outline:none}
+    .modal-input:focus{border-color:var(--accent)}
+    .modal-btns{display:flex;gap:10px;margin-top:16px}
+    .modal-btns button{flex:1;padding:13px;border-radius:10px;font-size:15px;font-weight:600;border:none;cursor:pointer}
+    .modal-cancel{background:#222;color:var(--text)}
+    .modal-confirm{background:var(--accent);color:#fff}
+    .analyse-summary{font-size:13px;color:var(--text2);padding-top:12px;border-top:1px solid #222;margin-top:12px}
+
+    /* Settings Overlay */
+    .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;display:none}
+    .overlay.show{display:flex}
+    .settings-box{background:var(--bg2);border-radius:16px;padding:24px;width:100%;max-width:380px;border:1px solid #222}
+    .settings-box h2{font-size:18px;font-weight:700;margin-bottom:20px}
+    .settings-box label{display:block;font-size:13px;color:var(--text2);margin-bottom:6px}
+    .settings-box input{width:100%;padding:12px;background:var(--bg);border:1px solid #333;border-radius:10px;font-size:15px;color:var(--text);margin-bottom:16px;outline:none}
+    .settings-box input:focus{border-color:var(--accent)}
+    .conn-row{display:flex;align-items:center;gap:8px;margin-bottom:16px;font-size:14px}
+    .conn-dot{width:8px;height:8px;border-radius:50%;background:#ef4444}
+    .conn-dot.ok{background:#22c55e}
+    .settings-row{display:flex;gap:10px;margin-top:8px}
+    .settings-row button{flex:1;padding:13px;border-radius:10px;font-size:15px;font-weight:600;border:none;cursor:pointer}
+    .cancel-btn{background:#222;color:var(--text)}
+    .save-btn{background:var(--accent);color:#fff}
+
+    /* Loading */
+    .loading{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:200;display:none}
+    .loading.show{display:flex}
+    .spinner{font-size:40px;animation:spin 1s linear infinite;color:var(--accent)}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* Error Banner */
+    .error-banner{background:#ef4444;color:#fff;padding:12px 16px;border-radius:10px;margin-bottom:16px;text-align:center;font-size:14px;display:none;position:fixed;top:16px;left:16px;right:16px;z-index:300}
+    .error-banner.show{display:block}
+
+    /* Bottom Nav */
+    .bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;display:flex;background:var(--bg2);border-top:1px solid #1a1a1a;padding:8px 0;padding-bottom:calc(8px + env(safe-area-inset-bottom));z-index:50}
+    .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px;background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer;transition:all 0.2s}
+    .nav-btn.active{color:var(--accent)}
+    .nav-btn-label{font-size:11px;font-weight:500}
+    .nav-btn:active{transform:scale(0.9)}
+  </style>
+</head>
+<body>
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="app">
+    <header>
+      <h1>KalorienTrack</h1>
+      <div style="display:flex;align-items:center;gap:16px">
+        <div class="sync-dot" id="syncDot" title="Sync status"></div>
+        <button class="settings-btn" id="settingsBtn">⚙</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD SCREEN -->
+    <div class="screen active" id="dashboardScreen">
+      <div class="dash-goal">
+        <div class="dash-goal-header">
+          <span class="dash-goal-title">Ziel</span>
+          <div class="dash-goal-badge" id="goalBadgeArea">
+            <button class="goal-badge" data-goal="cut">🔴 Cut</button>
+            <button class="goal-badge" data-goal="maintenance">⚖️ Maintenance</button>
+            <button class="goal-badge" data-goal="bulk">💪 Bulk</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-targets">
+        <div class="target-card kcal">
+          <div class="t-val" id="dashTargetKcal">--</div>
+          <div class="t-lbl">kcal</div>
+        </div>
+        <div class="target-card protein">
+          <div class="t-val" id="dashTargetProtein">--</div>
+          <div class="t-lbl">Protein</div>
+        </div>
+        <div class="target-card fat">
+          <div class="t-val" id="dashTargetFat">--</div>
+          <div class="t-lbl">Fett</div>
+        </div>
+        <div class="target-card carbs">
+          <div class="t-val" id="dashTargetCarbs">--</div>
+          <div class="t-lbl">KH</div>
+        </div>
+      </div>
+
+      <div class="dash-progress" id="progressArea">
+        <div class="progress-bar-wrap">
+          <div class="progress-label"><span>Kalorien</span><span id="progressKcalText">0 / 0 kcal</span></div>
+          <div class="progress-bar"><div class="progress-fill kcal" id="progressKcal" style="width:0%"></div></div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-label"><span>Protein</span><span id="progressProteinText">0 / 0 g</span></div>
+          <div class="progress-bar"><div class="progress-fill protein" id="progressProtein" style="width:0%"></div></div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-label"><span>Fett</span><span id="progressFatText">0 / 0 g</span></div>
+          <div class="progress-bar"><div class="progress-fill fat" id="progressFat" style="width:0%"></div></div>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-label"><span>Kohlenhydrate</span><span id="progressCarbsText">0 / 0 g</span></div>
+          <div class="progress-bar"><div class="progress-fill carbs" id="progressCarbs" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="dash-today" id="dashTodaySection">
+        <div class="dash-today-title">Heute gegessen</div>
+        <div class="dash-macro-row">
+          <span class="dash-macro-name">Kalorien</span>
+          <span class="dash-macro-val kcal" id="dashTodayKcal">0 kcal</span>
+        </div>
+        <div class="dash-macro-row">
+          <span class="dash-macro-name">Protein</span>
+          <span class="dash-macro-val protein" id="dashTodayProtein">0 g</span>
+        </div>
+        <div class="dash-macro-row">
+          <span class="dash-macro-name">Fett</span>
+          <span class="dash-macro-val fat" id="dashTodayFat">0 g</span>
+        </div>
+        <div class="dash-macro-row">
+          <span class="dash-macro-name">Kohlenhydrate</span>
+          <span class="dash-macro-val carbs" id="dashTodayCarbs">0 g</span>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- LOG SCREEN -->
+    <div class="screen" id="logScreen">
+      <div class="date-nav">
+        <button id="prevDay">‹</button>
+        <span class="date" id="currentDate"></span>
+        <button id="nextDay">›</button>
+      </div>
+      <button class="today-btn" id="todayBtn">Heute</button>
+
+      <div class="macros">
+        <div class="macro kcal">
+          <div class="val" id="totalKcal">0</div>
+          <div class="lbl">kcal</div>
+        </div>
+        <div class="macro protein">
+          <div class="val" id="totalProtein">0</div>
+          <div class="lbl">Protein</div>
+        </div>
+        <div class="macro fat">
+          <div class="val" id="totalFat">0</div>
+          <div class="lbl">Fett</div>
+        </div>
+        <div class="macro carbs">
+          <div class="val" id="totalCarbs">0</div>
+          <div class="lbl">KH</div>
+        </div>
+      </div>
+
+      <div class="cat-tabs" id="catTabs">
+        <button class="cat-tab active" data-cat="breakfast">🌅</button>
+        <button class="cat-tab" data-cat="lunch">☀️</button>
+        <button class="cat-tab" data-cat="dinner">🌙</button>
+        <button class="cat-tab" data-cat="snacks">🍪</button>
+      </div>
+
+      <div class="search-wrap">
+        <input type="text" class="search-input" id="searchInput" placeholder="Lebensmittel suchen...">
+        <button class="search-btn" id="searchBtn">Suchen</button>
+        <div class="search-results" id="searchResults"></div>
+      </div>
+
+      <div class="portion-box" id="portionBox">
+        <div class="portion-top">
+          <span class="portion-name" id="selectedFoodName"></span>
+          <button class="portion-close" id="portionClose">×</button>
+        </div>
+        <div class="portion-row">
+          <input type="number" class="portion-input" id="portionInput" value="100" min="1">
+          <span class="portion-unit">Gramm</span>
+        </div>
+        <div class="portion-preview">
+          <span><strong id="previewKcal">0</strong> kcal</span>
+          <span>P: <strong id="previewProtein">0</strong>g</span>
+          <span>F: <strong id="previewFat">0</strong>g</span>
+          <span>KH: <strong id="previewCarbs">0</strong>g</span>
+        </div>
+        <button class="portion-add" id="addFoodBtn">Hinzufügen</button>
+      </div>
+
+      <div class="food-list">
+        <div class="food-list-header" id="foodListHeader">Frühstück</div>
+        <div id="foodList"><div class="empty-cat">Noch nichts eingetragen</div></div>
+      </div>
+    </div>
+
+    <!-- WEIGHT SCREEN -->
+    <div class="screen" id="weightScreen">
+      <div class="weight-section">
+        <div class="weight-section-title">Gewicht eintragen</div>
+        <div class="weight-input-row">
+          <input type="number" class="weight-input" id="weightInput" placeholder="z.B. 78.5" step="0.1" min="30" max="300">
+          <button class="weight-save" id="weightSaveBtn">Speichern</button>
+        </div>
+      </div>
+
+      <div class="weight-section">
+        <div class="weight-section-title">Verlauf (letzte 30 Tage)</div>
+        <div id="weightEntries">
+          <div class="empty-cat" style="padding:20px;text-align:center;color:#888">Noch keine Einträge</div>
+        </div>
+        <div class="weight-chart-area" id="weightChartArea" style="display:none">
+          <div class="weight-chart-label">Gewichtsverlauf</div>
+          <div class="weight-bars" id="weightBars"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE SCREEN -->
+    <div class="screen" id="profileScreen">
+      <div class="profile-section">
+        <div class="profile-section-title">Körperdaten</div>
+        <div class="profile-row">
+          <div style="flex:1">
+            <div class="profile-label">Größe (cm)</div>
+            <input type="number" class="profile-input" id="profileHeight" placeholder="180" min="120" max="220">
+          </div>
+          <div style="flex:1">
+            <div class="profile-label">Gewicht (kg)</div>
+            <input type="number" class="profile-input" id="profileWeight" placeholder="75" min="30" max="300" step="0.1">
+          </div>
+        </div>
+        <div class="profile-row">
+          <div style="flex:1">
+            <div class="profile-label">Alter</div>
+            <input type="number" class="profile-input" id="profileAge" placeholder="25" min="15" max="100">
+          </div>
+          <div style="flex:1">
+            <div class="profile-label">Geschlecht</div>
+            <select class="profile-input" id="profileGender" style="cursor:pointer">
+              <option value="male">Männlich</option>
+              <option value="female">Weiblich</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-title">Aktivitätslevel</div>
+        <div class="profile-select">
+          <select id="profileActivity">
+            <option value="sedentary">Bürojob, kaum Bewegung</option>
+            <option value="light">Leicht aktiv (1-2x/Woche)</option>
+            <option value="moderate" selected>Moderat (3-4x/Woche)</option>
+            <option value="active">Sehr aktiv (5-6x/Woche)</option>
+            <option value="very_active">Athlete (täglich)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="profile-section-title">Ernährungsziel</div>
+        <div class="goal-select">
+          <div class="goal-opt" data-goal="cut" id="goalCut">
+            <div class="goal-opt-icon">🔴</div>
+            <div class="goal-opt-name">Cut</div>
+            <div class="goal-opt-desc">Fettabbau</div>
+          </div>
+          <div class="goal-opt" data-goal="maintenance" id="goalMaintenance">
+            <div class="goal-opt-icon">⚖️</div>
+            <div class="goal-opt-name">Maintenance</div>
+            <div class="goal-opt-desc">Gewicht halten</div>
+          </div>
+          <div class="goal-opt" data-goal="bulk" id="goalBulk">
+            <div class="goal-opt-icon">💪</div>
+            <div class="goal-opt-name">Bulk</div>
+            <div class="goal-opt-desc">Muskelaufbau</div>
+          </div>
+        </div>
+        <button class="calc-btn" id="calcBtn">Berechnen & Speichern</button>
+        <div class="profile-result" id="profileResult">
+          <div class="profile-result-row">
+            <span class="profile-result-label">BMR (Ruheumsatz)</span>
+            <span class="profile-result-val bmr" id="resultBmr">-- kcal</span>
+          </div>
+          <div class="profile-result-row">
+            <span class="profile-result-label">TDEE (Gesamtumsatz)</span>
+            <span class="profile-result-val" id="resultTdee">-- kcal</span>
+          </div>
+          <div class="profile-result-row">
+            <span class="profile-result-label">Ziel kcal</span>
+            <span class="profile-result-val" id="resultKcal">-- kcal</span>
+          </div>
+          <div class="profile-result-row">
+            <span class="profile-result-label">Protein</span>
+            <span class="profile-result-val protein" id="resultProtein">-- g</span>
+          </div>
+          <div class="profile-result-row">
+            <span class="profile-result-label">Fett</span>
+            <span class="profile-result-val fat" id="resultFat">-- g</span>
+          </div>
+          <div class="profile-result-row">
+            <span class="profile-result-label">Kohlenhydrate</span>
+            <span class="profile-result-val carbs" id="resultCarbs">-- g</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRAINING SCREEN -->
+  <div class="screen" id="trainingScreen">
+    <div class="train-header">
+      <div class="train-title">Training</div>
+      <button class="train-add-btn" id="newWorkoutBtn">+ Neues Workout</button>
+    </div>
+
+    <div class="train-summary" id="trainSummary">
+      <div class="train-summary-card">
+        <div class="train-summary-val" id="trainTotalWorkouts">0</div>
+        <div class="train-summary-lbl">Workouts (30 Tage)</div>
+      </div>
+      <div class="train-summary-card">
+        <div class="train-summary-val" id="trainAvgDuration">--</div>
+        <div class="train-summary-lbl">Ø Dauer (min)</div>
+      </div>
+    </div>
+
+
+    <div id="trainWorkoutList"><div class="train-empty">Keine Workouts vorhanden</div></div>
+
+
+    <!-- Workout Detail View (hidden by default) -->
+    <div id="trainWorkoutDetail" style="display:none">
+      <div class="train-workout-detail">
+        <div class="train-detail-header">
+          <button class="train-detail-back" id="trainDetailBack">← Zurück</button>
+          <div class="train-detail-title" id="trainDetailTitle">Workout</div>
+          <div style="display:flex;gap:4px">
+            <button class="train-detail-copy" id="copyWorkoutBtn" title="Auf heute kopieren">📋</button>
+            <button class="train-detail-del" id="deleteWorkoutBtn" title="Workout löschen">🗑️</button>
+          </div>
+        </div>
+        <div class="train-detail-meta">
+          <input type="date" id="trainDetailDateInput" class="train-date-input">
+          <span id="trainDetailDuration"></span>
+        </div>
+        <div class="train-exercise-scroll" id="trainExerciseScroll">
+          <div id="trainExerciseList"><div class="train-no-exercises">Keine Übungen eingetragen</div></div>
+        </div>
+        <button class="train-add-ex-btn" id="addExToWorkoutBtn">+ Übung hinzufügen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYSIS SCREEN -->
+  <div class="screen" id="statsScreen">
+    <div class="analyse-header">
+      <div class="analyse-title">Analyse</div>
+      <div class="analyse-next" id="analyseNext">Nächste Analyse heute 22:00</div>
+    </div>
+
+    <div class="analyse-section" id="analyseDailySection">
+      <div class="analyse-section-title">📅 Tägliche Analyse</div>
+      <div class="analyse-card" id="analyseDailyCard">
+        <div class="analyse-loading">Lade...</div>
+      </div>
+    </div>
+
+    <div class="analyse-section" id="analyseWeeklySection">
+      <div class="analyse-section-title">📊 Wochenanalyse</div>
+      <div class="analyse-card" id="analyseWeeklyCard">
+        <div class="analyse-loading">Lade...</div>
+      </div>
+    </div>
+
+    <div class="analyse-section" id="analyseTrainingSection">
+      <div class="analyse-section-title">🏋️ Training Report</div>
+      <div class="analyse-card" id="analyseTrainingCard">
+        <div class="analyse-loading">Lade...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="overlay" id="settingsOverlay">
+    <div class="settings-box">
+      <h2>Einstellungen</h2>
+      <div class="conn-row">
+        <div class="conn-dot" id="connDot"></div>
+        <span id="connStatus">Nicht verbunden</span>
+      </div>
+      <label>Server URL</label>
+      <input type="text" id="serverUrlInput" placeholder="https://...">
+      <label>API Key</label>
+      <input type="text" id="apiKeyInput" placeholder="••••••••">
+      <div class="settings-row">
+        <button class="cancel-btn" id="closeSettingsBtn">Abbrechen</button>
+        <button class="save-btn" id="saveSettingsBtn">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading" id="loadingOverlay">
+    <div class="spinner">↻</div>
+  </div>
+
+  <!-- NEW WORKOUT MODAL -->
+  <div class="modal-overlay" id="newWorkoutModal">
+    <div class="modal-box">
+      <div class="modal-title">Neues Workout</div>
+      <div class="modal-row">
+        <div style="flex:1">
+          <div class="modal-label">Datum</div>
+          <input type="date" class="modal-input" id="newWorkoutDate">
+        </div>
+      </div>
+      <div class="modal-label">Trainingsart</div>
+      <div class="workout-type-select">
+        <button class="workout-type-btn active" data-type="upper">Upper Body</button>
+        <button class="workout-type-btn" data-type="lower">Lower Body</button>
+        <button class="workout-type-btn" data-type="full">Full Body</button>
+        <button class="workout-type-btn" data-type="cardio">Cardio</button>
+      </div>
+      <div class="modal-row">
+        <div style="flex:1">
+          <div class="modal-label">Dauer (Minuten)</div>
+          <input type="number" class="modal-input" id="newWorkoutDuration" placeholder="60" min="1" max="300">
+        </div>
+      </div>
+      <div class="modal-row">
+        <div style="flex:1">
+          <div class="modal-label">Notizen (optional)</div>
+          <input type="text" class="modal-input" id="newWorkoutNotes" placeholder="z.B. Fokus auf Technik">
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="modal-cancel" id="cancelNewWorkout">Abbrechen</button>
+        <button class="modal-confirm" id="confirmNewWorkout">Erstellen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXERCISE PICKER MODAL -->
+  <div class="ex-picker" id="exPicker">
+    <div class="ex-picker-header">
+      <div class="ex-picker-title">Übung wählen</div>
+      <button class="ex-picker-close" id="exPickerClose">×</button>
+    </div>
+    <div class="ex-picker-search">
+      <input type="text" id="exPickerSearch" placeholder="Übung suchen...">
+    </div>
+    <div class="ex-picker-cats" id="exPickerCats">
+      <button class="ex-picker-cat active" data-cat="">Alle</button>
+      <button class="ex-picker-cat" data-cat="chest">Brust</button>
+      <button class="ex-picker-cat" data-cat="back">Rücken</button>
+      <button class="ex-picker-cat" data-cat="shoulders">Schultern</button>
+      <button class="ex-picker-cat" data-cat="arms">Arme</button>
+      <button class="ex-picker-cat" data-cat="legs">Beine</button>
+      <button class="ex-picker-cat" data-cat="core">Core</button>
+      <button class="ex-picker-cat" data-cat="cardio">Cardio</button>
+    </div>
+    <div class="ex-picker-list" id="exPickerList"></div>
+  </div>
+
+  <!-- EXERCISE INPUT FORM MODAL -->
+  <div class="modal-overlay" id="exFormModal">
+    <div class="modal-box">
+      <div class="modal-title" id="exFormTitle">Übung hinzufügen</div>
+      <div class="ex-form">
+        <div class="ex-form-row">
+          <div class="ex-form-field">
+            <div class="ex-form-label">Sätze</div>
+            <input type="number" class="ex-form-input" id="exFormSets" value="3" min="1" max="20">
+          </div>
+          <div class="ex-form-field">
+            <div class="ex-form-label">Wiederholungen</div>
+            <input type="number" class="ex-form-input" id="exFormReps" value="10" min="1" max="100">
+          </div>
+          <div class="ex-form-field">
+            <div class="ex-form-label">Gewicht (kg)</div>
+            <input type="number" class="ex-form-input" id="exFormWeight" value="0" min="0" step="0.5">
+          </div>
+        </div>
+        <div class="ex-form-row">
+          <div class="ex-form-field">
+            <div class="ex-form-label">RPE (1-10, optional)</div>
+            <input type="number" class="ex-form-input" id="exFormRpe" placeholder="--" min="1" max="10">
+          </div>
+          <div class="ex-form-field">
+            <div class="ex-form-label">Notizen</div>
+            <input type="text" class="ex-form-input" id="exFormNotes" placeholder=" optional">
+          </div>
+        </div>
+      </div>
+      <div class="modal-btns">
+        <button class="modal-cancel" id="cancelExForm">Abbrechen</button>
+        <button class="modal-confirm" id="confirmExForm">Hinzufügen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="dashboard">
+      <span>📊</span>
+      <span class="nav-btn-label">Dashboard</span>
+    </button>
+    <button class="nav-btn" data-tab="log">
+      <span>🍎</span>
+      <span class="nav-btn-label">Log</span>
+    </button>
+    <button class="nav-btn" data-tab="weight">
+      <span>📈</span>
+      <span class="nav-btn-label">Gewicht</span>
+    </button>
+    <button class="nav-btn" data-tab="training">
+      <span>🏋️</span>
+      <span class="nav-btn-label">Training</span>
+    </button>
+    <button class="nav-btn" data-tab="stats">
+      <span>📉</span>
+      <span class="nav-btn-label">Analyse</span>
+    </button>
+    <button class="nav-btn" data-tab="profile">
+      <span>👤</span>
+      <span class="nav-btn-label">Profile</span>
+    </button>
+  </nav>
+
+  <script>
+    const CATEGORIES = [
+      { id: 'breakfast', name: 'Frühstück', icon: '🌅' },
+      { id: 'lunch', name: 'Mittagessen', icon: '☀️' },
+      { id: 'dinner', name: 'Abendessen', icon: '🌙' },
+      { id: 'snacks', name: 'Snacks', icon: '🍪' }
+    ];
+
+    let config = {
+      serverUrl: localStorage.getItem('kcaltrack_server_url') || '',
+      apiKey: localStorage.getItem('kcaltrack_api_key') || 'Nutrilog2026!'
+    };
+    let currentDate = new Date().toISOString().split('T')[0];
+    let currentCat = 'breakfast';
+    let dailyLogs = {};
+    let selectedFood = null;
+    let targets = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+    let weightLogs = [];
+    let currentGoal = 'maintenance';
+
+    // DOM refs
+    const els = {
+      syncDot: document.getElementById('syncDot'),
+      currentDate: document.getElementById('currentDate'),
+      prevDay: document.getElementById('prevDay'),
+      nextDay: document.getElementById('nextDay'),
+      todayBtn: document.getElementById('todayBtn'),
+      catTabs: document.getElementById('catTabs'),
+      searchInput: document.getElementById('searchInput'),
+      searchBtn: document.getElementById('searchBtn'),
+      searchResults: document.getElementById('searchResults'),
+      portionBox: document.getElementById('portionBox'),
+      portionInput: document.getElementById('portionInput'),
+      addFoodBtn: document.getElementById('addFoodBtn'),
+      foodList: document.getElementById('foodList'),
+      foodListHeader: document.getElementById('foodListHeader'),
+      selectedFoodName: document.getElementById('selectedFoodName'),
+      portionClose: document.getElementById('portionClose'),
+      settingsBtn: document.getElementById('settingsBtn'),
+      settingsOverlay: document.getElementById('settingsOverlay'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+      serverUrlInput: document.getElementById('serverUrlInput'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      connDot: document.getElementById('connDot'),
+      connStatus: document.getElementById('connStatus'),
+      loadingOverlay: document.getElementById('loadingOverlay'),
+      errorBanner: document.getElementById('errorBanner'),
+      totalKcal: document.getElementById('totalKcal'),
+      totalProtein: document.getElementById('totalProtein'),
+      totalFat: document.getElementById('totalFat'),
+      totalCarbs: document.getElementById('totalCarbs'),
+      // Dashboard
+      dashTargetKcal: document.getElementById('dashTargetKcal'),
+      dashTargetProtein: document.getElementById('dashTargetProtein'),
+      dashTargetFat: document.getElementById('dashTargetFat'),
+      dashTargetCarbs: document.getElementById('dashTargetCarbs'),
+      progressKcal: document.getElementById('progressKcal'),
+      progressProtein: document.getElementById('progressProtein'),
+      progressFat: document.getElementById('progressFat'),
+      progressCarbs: document.getElementById('progressCarbs'),
+      progressKcalText: document.getElementById('progressKcalText'),
+      progressProteinText: document.getElementById('progressProteinText'),
+      progressFatText: document.getElementById('progressFatText'),
+      progressCarbsText: document.getElementById('progressCarbsText'),
+      dashTodayKcal: document.getElementById('dashTodayKcal'),
+      dashTodayProtein: document.getElementById('dashTodayProtein'),
+      dashTodayFat: document.getElementById('dashTodayFat'),
+      dashTodayCarbs: document.getElementById('dashTodayCarbs'),
+      dashWeightVal: document.getElementById('dashWeightVal'),
+      dashWeightChange: document.getElementById('dashWeightChange'),
+      dashWeightChart: document.getElementById('dashWeightChart'),
+      // Weight
+      weightInput: document.getElementById('weightInput'),
+      weightSaveBtn: document.getElementById('weightSaveBtn'),
+      weightEntries: document.getElementById('weightEntries'),
+      weightBars: document.getElementById('weightBars'),
+      weightChartArea: document.getElementById('weightChartArea'),
+      // Profile
+      profileHeight: document.getElementById('profileHeight'),
+      profileWeight: document.getElementById('profileWeight'),
+      profileAge: document.getElementById('profileAge'),
+      profileGender: document.getElementById('profileGender'),
+      profileActivity: document.getElementById('profileActivity'),
+      calcBtn: document.getElementById('calcBtn'),
+      profileResult: document.getElementById('profileResult'),
+      resultBmr: document.getElementById('resultBmr'),
+      resultTdee: document.getElementById('resultTdee'),
+      resultKcal: document.getElementById('resultKcal'),
+      resultProtein: document.getElementById('resultProtein'),
+      resultFat: document.getElementById('resultFat'),
+      resultCarbs: document.getElementById('resultCarbs'),
+      goalBadgeArea: document.getElementById('goalBadgeArea')
+    };
+
+    function fmtDate(d) {
+      const [y, m, day] = d.split('-');
+      const dt = new Date(y, m - 1, day);
+      return dt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
+    }
+
+    function showError(msg) {
+      els.errorBanner.textContent = msg;
+      els.errorBanner.classList.add('show');
+      setTimeout(() => els.errorBanner.classList.remove('show'), 4000);
+    }
+
+    function showLoading(show) {
+      els.loadingOverlay.classList.toggle('show', show);
+    }
+
+    function updateSyncStatus(status) {
+      els.syncDot.className = 'sync-dot ' + (status || '');
+    }
+
+    // Tab navigation (see training section for full handler with training tab)
+    async function apiCall(method, endpoint, body = null) {
+      if (!config.serverUrl) return null;
+      const url = config.serverUrl.replace(/\/$/, '') + endpoint;
+      const options = {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': config.apiKey }
+      };
+      if (body) options.body = JSON.stringify(body);
+      try {
+        const res = await fetch(url, options);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (e) {
+        console.error('API error:', e);
+        throw e;
+      }
+    }
+
+    // Load day
+    async function loadDay(date) {
+      if (!config.serverUrl) return;
+      try {
+        updateSyncStatus('syncing');
+        const result = await apiCall('GET', `/logs/${date}`);
+        if (result && result.success && result.data) {
+          const grouped = { breakfast: [], lunch: [], dinner: [], snacks: [] };
+          result.data.forEach(entry => {
+            const cat = entry.category || 'breakfast';
+            grouped[cat] = grouped[cat] || [];
+            grouped[cat].push({
+              serverId: entry.id,
+              name: entry.name,
+              calories: entry.kcal,
+              protein: entry.protein,
+              fat: entry.fat,
+              carbs: entry.carbs,
+              portion: entry.portion_g,
+              time: entry.time
+            });
+          });
+          dailyLogs[date] = grouped;
+        }
+        updateSyncStatus('');
+      } catch (e) {
+        updateSyncStatus('error');
+      }
+    }
+
+    async function addItem(date, cat, item) {
+      if (!config.serverUrl) return;
+      try {
+        const payload = {
+          date,
+          category: cat,
+          name: item.name,
+          portion_g: item.portion,
+          kcal: item.calories,
+          protein: item.protein,
+          fat: item.fat,
+          carbs: item.carbs,
+          time: item.time
+        };
+        const result = await apiCall('POST', '/logs', payload);
+        if (result && result.success && result.data) {
+          item.serverId = result.data.id;
+        }
+      } catch (e) {
+        updateSyncStatus('error');
+      }
+    }
+
+    async function deleteItem(serverId) {
+      if (config.serverUrl && serverId) {
+        try {
+          await apiCall('DELETE', `/logs/${serverId}`);
+        } catch (e) {
+          updateSyncStatus('error');
+        }
+      }
+    }
+
+    function getItems(date, cat) {
+      if (!dailyLogs[date]) dailyLogs[date] = { breakfast: [], lunch: [], dinner: [], snacks: [] };
+      return dailyLogs[date][cat] || [];
+    }
+
+    function getDayTotals(date) {
+      const cats = ['breakfast', 'lunch', 'dinner', 'snacks'];
+      const totals = { calories: 0, protein: 0, fat: 0, carbs: 0 };
+      cats.forEach(cat => {
+        (getItems(date, cat) || []).forEach(item => {
+          totals.calories += item.calories || 0;
+          totals.protein += item.protein || 0;
+          totals.fat += item.fat || 0;
+          totals.carbs += item.carbs || 0;
+        });
+      });
+      return totals;
+    }
+
+    function updateTotals() {
+      const t = getDayTotals(currentDate);
+      els.totalKcal.textContent = Math.round(t.calories);
+      els.totalProtein.textContent = t.protein.toFixed(1);
+      els.totalFat.textContent = t.fat.toFixed(1);
+      els.totalCarbs.textContent = t.carbs.toFixed(1);
+    }
+
+    function renderFoodList() {
+      const catInfo = CATEGORIES.find(c => c.id === currentCat);
+      els.foodListHeader.textContent = catInfo ? catInfo.name : currentCat;
+      const items = getItems(currentDate, currentCat);
+      if (items.length === 0) {
+        els.foodList.innerHTML = '<div class="empty-cat">Noch nichts eingetragen</div>';
+        return;
+      }
+      els.foodList.innerHTML = items.map((item, i) => `
+        <div class="food-item">
+          <div class="food-info">
+            <div class="food-name">${item.name}</div>
+            <div class="food-meta">${item.portion}g · ${item.time}</div>
+          </div>
+          <div class="food-macros">
+            <div class="food-kcal">${item.calories}</div>
+            <div class="food-macro-detail">P:${item.protein}g F:${item.fat}g KH:${item.carbs}g</div>
+          </div>
+          <button class="food-del" data-idx="${i}">×</button>
+        </div>
+      `).join('');
+      els.foodList.querySelectorAll('.food-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const idx = parseInt(btn.dataset.idx);
+          const items = getItems(currentDate, currentCat);
+          const item = items[idx];
+          if (item.serverId) await deleteItem(item.serverId);
+          items.splice(idx, 1);
+          renderFoodList();
+          updateTotals();
+        });
+      });
+    }
+
+    function updatePreview() {
+      if (!selectedFood) return;
+      const portion = parseInt(els.portionInput.value) || 100;
+      const factor = portion / 100;
+      document.getElementById('previewKcal').textContent = Math.round(selectedFood.calories * factor);
+      document.getElementById('previewProtein').textContent = (selectedFood.protein * factor).toFixed(1);
+      document.getElementById('previewFat').textContent = (selectedFood.fat * factor).toFixed(1);
+      document.getElementById('previewCarbs').textContent = (selectedFood.carbs * factor).toFixed(1);
+    }
+
+    async function searchFood() {
+      const query = els.searchInput.value.trim();
+      if (!query) return;
+      els.searchResults.innerHTML = '<div style="padding:16px;color:#888;text-align:center">Suche...</div>';
+      els.searchResults.classList.add('show');
+      try {
+        const url = new URL('https://world.openfoodfacts.org/cgi/search.pl');
+        url.searchParams.set('search_terms', query);
+        url.searchParams.set('search_simple', '1');
+        url.searchParams.set('action', 'process');
+        url.searchParams.set('json', '1');
+        url.searchParams.set('page_size', '15');
+        url.searchParams.set('fields', 'product_name,product_name_de,brands,nutriments');
+        const res = await fetch(url.toString(), { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const products = (data.products || []).filter(p => p.nutriments && (p.nutriments['energy-kcal_100g'] || 0) > 0);
+        if (products.length === 0) {
+          els.searchResults.innerHTML = '<div class="no-results">Keine Produkte gefunden</div>';
+          return;
+        }
+        els.searchResults.innerHTML = products.map(p => {
+          const n = p.nutriments;
+          const name = p.product_name_de || p.product_name || p.brands || 'Unbekannt';
+          const fd = {
+            name: name.substring(0, 80),
+            calories: n['energy-kcal_100g'] || 0,
+            protein: n.proteins_100g || 0,
+            fat: n.fat_100g || 0,
+            carbs: n.carbohydrates_100g || 0
+          };
+          return `<div class="result-item" data-food='${JSON.stringify(fd)}'>
+            <div class="result-name">${name.substring(0, 60)}</div>
+            <div class="result-info">
+              <span>${Math.round(fd.calories)} kcal</span>
+              <span>P: ${fd.protein.toFixed(1)}g</span>
+              <span>F: ${fd.fat.toFixed(1)}g</span>
+              <span>KH: ${fd.carbs.toFixed(1)}g</span>
+            </div>
+          </div>`;
+        }).join('');
+        els.searchResults.querySelectorAll('.result-item').forEach(el => {
+          el.addEventListener('click', () => {
+            selectFood(JSON.parse(el.dataset.food));
+          });
+        });
+      } catch (e) {
+        showError('Netzwerkfehler - prüfe deine Verbindung');
+        els.searchResults.classList.remove('show');
+      }
+    }
+
+    function selectFood(food) {
+      selectedFood = { ...food, portion: 100 };
+      els.searchResults.classList.remove('show');
+      els.searchInput.value = '';
+      els.selectedFoodName.textContent = food.name;
+      els.portionInput.value = '100';
+      els.portionBox.classList.add('show');
+      updatePreview();
+    }
+
+    // Event listeners - Log screen
+    els.prevDay.addEventListener('click', () => {
+      const d = new Date(currentDate);
+      d.setDate(d.getDate() - 1);
+      currentDate = d.toISOString().split('T')[0];
+      els.currentDate.textContent = fmtDate(currentDate);
+      loadDay(currentDate).then(renderFoodList).then(updateTotals);
+    });
+
+    els.nextDay.addEventListener('click', () => {
+      const d = new Date(currentDate);
+      d.setDate(d.getDate() + 1);
+      currentDate = d.toISOString().split('T')[0];
+      els.currentDate.textContent = fmtDate(currentDate);
+      loadDay(currentDate).then(renderFoodList).then(updateTotals);
+    });
+
+    els.todayBtn.addEventListener('click', () => {
+      currentDate = new Date().toISOString().split('T')[0];
+      els.currentDate.textContent = fmtDate(currentDate);
+      loadDay(currentDate).then(renderFoodList).then(updateTotals);
+    });
+
+    els.catTabs.querySelectorAll('.cat-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        els.catTabs.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentCat = tab.dataset.cat;
+        renderFoodList();
+      });
+    });
+
+    els.searchBtn.addEventListener('click', searchFood);
+    els.searchInput.addEventListener('keyup', e => { if (e.key === 'Enter') searchFood(); });
+
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.search-wrap')) {
+        els.searchResults.classList.remove('show');
+      }
+    });
+
+    els.portionClose.addEventListener('click', () => {
+      els.portionBox.classList.remove('show');
+      selectedFood = null;
+    });
+
+    els.portionInput.addEventListener('input', updatePreview);
+
+    els.addFoodBtn.addEventListener('click', async () => {
+      if (!selectedFood) return;
+      const portion = parseInt(els.portionInput.value) || 100;
+      const factor = portion / 100;
+      const item = {
+        name: selectedFood.name,
+        calories: Math.round(selectedFood.calories * factor),
+        protein: Math.round(selectedFood.protein * factor * 10) / 10,
+        fat: Math.round(selectedFood.fat * factor * 10) / 10,
+        carbs: Math.round(selectedFood.carbs * factor * 10) / 10,
+        portion,
+        time: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+      };
+      const items = getItems(currentDate, currentCat);
+      items.push(item);
+      await addItem(currentDate, currentCat, item);
+      els.portionBox.classList.remove('show');
+      selectedFood = null;
+      renderFoodList();
+      updateTotals();
+    });
+
+    // Settings
+    els.settingsBtn.addEventListener('click', () => {
+      els.serverUrlInput.value = config.serverUrl;
+      els.apiKeyInput.value = config.apiKey;
+      updateConnStatus();
+      els.settingsOverlay.classList.add('show');
+    });
+
+    els.closeSettingsBtn.addEventListener('click', () => {
+      els.settingsOverlay.classList.remove('show');
+    });
+
+    els.settingsOverlay.addEventListener('click', e => {
+      if (e.target === els.settingsOverlay) {
+        els.settingsOverlay.classList.remove('show');
+      }
+    });
+
+    els.saveSettingsBtn.addEventListener('click', async () => {
+      localStorage.setItem('kcaltrack_server_url', els.serverUrlInput.value.trim());
+      localStorage.setItem('kcaltrack_api_key', els.apiKeyInput.value.trim() || 'Nutrilog2026!');
+      config.serverUrl = els.serverUrlInput.value.trim();
+      config.apiKey = els.apiKeyInput.value.trim() || 'Nutrilog2026!';
+      els.settingsOverlay.classList.remove('show');
+      await loadDay(currentDate);
+      renderFoodList();
+      updateTotals();
+      updateConnStatus();
+      loadDashboard();
+    });
+
+    function updateConnStatus() {
+      if (config.serverUrl) {
+        els.connDot.classList.add('ok');
+        els.connStatus.textContent = 'Verbunden';
+      } else {
+        els.connDot.classList.remove('ok');
+        els.connStatus.textContent = 'Nicht verbunden';
+      }
+    }
+
+    // ============ DASHBOARD ============
+    async function loadDashboard() {
+      // Load today's totals
+      await loadDay(currentDate);
+      const t = getDayTotals(currentDate);
+      els.dashTodayKcal.textContent = Math.round(t.calories) + ' kcal';
+      els.dashTodayProtein.textContent = t.protein.toFixed(1) + ' g';
+      els.dashTodayFat.textContent = t.fat.toFixed(1) + ' g';
+      els.dashTodayCarbs.textContent = t.carbs.toFixed(1) + ' g';
+
+      // Load targets from server
+      if (config.serverUrl) {
+        try {
+          const profileRes = await apiCall('GET', '/profile');
+          if (profileRes && profileRes.success && profileRes.data) {
+            currentGoal = profileRes.data.goal || 'maintenance';
+            // Update goal badges
+            document.querySelectorAll('.goal-badge').forEach(b => {
+              b.classList.toggle('active', b.dataset.goal === currentGoal);
+            });
+          }
+
+          const macrosRes = await apiCall('GET', '/calculate/macros');
+          if (macrosRes && macrosRes.success && macrosRes.data) {
+            const m = macrosRes.data;
+            targets = { kcal: m.targetKcal, protein: m.macros.protein_g, fat: m.macros.fat_g, carbs: m.macros.carbs_g };
+            els.dashTargetKcal.textContent = targets.kcal;
+            els.dashTargetProtein.textContent = targets.protein + 'g';
+            els.dashTargetFat.textContent = targets.fat + 'g';
+            els.dashTargetCarbs.textContent = targets.carbs + 'g';
+
+            // Update progress bars
+            updateProgressBars(t);
+          }
+        } catch (e) {
+          console.error('Failed to load targets:', e);
+        }
+
+        // Load latest weight
+        try {
+          const wRes = await apiCall('GET', '/weight?limit=30');
+          if (wRes && wRes.success && wRes.data && wRes.data.length > 0) {
+            weightLogs = wRes.data;
+            const latest = weightLogs[0];
+            els.dashWeightVal.textContent = latest.weight_kg.toFixed(1);
+
+            // Calculate change
+            if (weightLogs.length >= 2) {
+              const prev = weightLogs[1];
+              const diff = latest.weight_kg - prev.weight_kg;
+              els.dashWeightChange.textContent = (diff > 0 ? '+' : '') + diff.toFixed(1) + ' kg';
+              els.dashWeightChange.className = 'weight-change ' + (diff > 0 ? 'up' : diff < 0 ? 'down' : 'neutral');
+            } else {
+              els.dashWeightChange.textContent = '--';
+              els.dashWeightChange.className = 'weight-change neutral';
+            }
+
+            // Render chart (last 14 entries)
+            renderWeightChart(weightLogs.slice(0, 14));
+          }
+        } catch (e) {
+          console.error('Failed to load weight:', e);
+        }
+      }
+    }
+
+    function updateProgressBars(today) {
+      const pct = (val, target) => Math.min(100, Math.round((val / target) * 100));
+      els.progressKcal.style.width = pct(today.calories, targets.kcal) + '%';
+      els.progressProtein.style.width = pct(today.protein, targets.protein) + '%';
+      els.progressFat.style.width = pct(today.fat, targets.fat) + '%';
+      els.progressCarbs.style.width = pct(today.carbs, targets.carbs) + '%';
+
+      els.progressKcalText.textContent = Math.round(today.calories) + ' / ' + targets.kcal + ' kcal';
+      els.progressProteinText.textContent = today.protein.toFixed(1) + ' / ' + targets.protein + ' g';
+      els.progressFatText.textContent = today.fat.toFixed(1) + ' / ' + targets.fat + ' g';
+      els.progressCarbsText.textContent = today.carbs.toFixed(1) + ' / ' + targets.carbs + ' g';
+    }
+
+    function renderWeightChart(logs) {
+      els.dashWeightChart.innerHTML = '';
+      if (!logs || logs.length === 0) return;
+      const weights = logs.map(l => l.weight_kg).reverse();
+      const min = Math.min(...weights) - 0.5;
+      const max = Math.max(...weights) + 0.5;
+      const range = max - min || 1;
+      logs.slice(0, 14).reverse().forEach(log => {
+        const h = Math.max(4, ((log.weight_kg - min) / range) * 80);
+        const div = document.createElement('div');
+        div.className = 'w-bar';
+        div.style.height = h + 'px';
+        div.title = log.date + ': ' + log.weight_kg + ' kg';
+        els.dashWeightChart.appendChild(div);
+      });
+    }
+
+    // Goal badge click (from dashboard)
+    els.goalBadgeArea.addEventListener('click', async e => {
+      const badge = e.target.closest('.goal-badge');
+      if (!badge) return;
+      const goal = badge.dataset.goal;
+      if (config.serverUrl) {
+        try {
+          const profileRes = await apiCall('GET', '/profile');
+          const current = profileRes.success && profileRes.data ? profileRes.data : {};
+          await apiCall('PUT', '/profile', {
+            ...current,
+            goal,
+            height_cm: current.height_cm,
+            weight_kg: current.weight_kg,
+            age: current.age,
+            gender: current.gender,
+            activity_level: current.activity_level
+          });
+          document.querySelectorAll('.goal-badge').forEach(b => b.classList.toggle('active', b.dataset.goal === goal));
+          currentGoal = goal;
+          loadDashboard();
+        } catch (e) {
+          showError('Konnte Ziel nicht aktualisieren');
+        }
+      }
+    });
+
+    // ============ WEIGHT SCREEN ============
+    els.weightSaveBtn.addEventListener('click', async () => {
+      const val = parseFloat(els.weightInput.value);
+      if (!val || val < 30 || val > 300) {
+        showError('Bitte gültiges Gewicht eingeben (30-300 kg)');
+        return;
+      }
+      if (!config.serverUrl) {
+        showError('Server nicht konfiguriert');
+        return;
+      }
+      try {
+        await apiCall('POST', '/weight', {
+          date: currentDate,
+          weight_kg: val
+        });
+        els.weightInput.value = '';
+        loadWeightScreen();
+        loadDashboard();
+      } catch (e) {
+        showError('Fehler beim Speichern');
+      }
+    });
+
+    async function loadWeightScreen() {
+      if (!config.serverUrl) return;
+      try {
+        const res = await apiCall('GET', '/weight?limit=30');
+        if (res && res.success && res.data) {
+          weightLogs = res.data;
+          renderWeightEntries();
+          renderWeightBars();
+        }
+      } catch (e) {
+        console.error('Failed to load weight:', e);
+      }
+    }
+
+    function renderWeightEntries() {
+      if (weightLogs.length === 0) {
+        els.weightEntries.innerHTML = '<div class="empty-cat" style="padding:20px;text-align:center;color:#888">Noch keine Einträge</div>';
+        return;
+      }
+      els.weightEntries.innerHTML = weightLogs.map(log => `
+        <div class="weight-entry">
+          <span class="weight-entry-date">${fmtDate(log.date)}</span>
+          <span class="weight-entry-val">${log.weight_kg.toFixed(1)} kg</span>
+          <button class="weight-entry-del" data-id="${log.id}">×</button>
+        </div>
+      `).join('');
+      els.weightEntries.querySelectorAll('.weight-entry-del').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!config.serverUrl) return;
+          try {
+            await apiCall('DELETE', `/weight/${btn.dataset.id}`);
+            loadWeightScreen();
+            loadDashboard();
+          } catch (e) {
+            showError('Fehler beim Löschen');
+          }
+        });
+      });
+    }
+
+    function renderWeightBars() {
+      if (weightLogs.length === 0) {
+        els.weightChartArea.style.display = 'none';
+        return;
+      }
+      els.weightChartArea.style.display = 'block';
+      els.weightBars.innerHTML = '';
+      const logs = weightLogs.slice(0, 14).reverse();
+      const weights = logs.map(l => l.weight_kg);
+      const min = Math.min(...weights) - 0.5;
+      const max = Math.max(...weights) + 0.5;
+      const range = max - min || 1;
+      logs.forEach(log => {
+        const h = Math.max(4, ((log.weight_kg - min) / range) * 96);
+        const div = document.createElement('div');
+        div.className = 'w-bar';
+        div.style.height = h + 'px';
+        div.title = log.date + ': ' + log.weight_kg + ' kg';
+        els.weightBars.appendChild(div);
+      });
+    }
+
+    // ============ PROFILE SCREEN ============
+    document.querySelectorAll('.goal-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        document.querySelectorAll('.goal-opt').forEach(o => o.classList.remove('active'));
+        opt.classList.add('active');
+      });
+    });
+
+    els.calcBtn.addEventListener('click', async () => {
+      const height = parseFloat(els.profileHeight.value);
+      const weight = parseFloat(els.profileWeight.value);
+      const age = parseInt(els.profileAge.value);
+      const gender = els.profileGender.value;
+      const activity = els.profileActivity.value;
+      const goal = document.querySelector('.goal-opt.active')?.dataset.goal || 'maintenance';
+
+      if (!height || !weight || !age) {
+        showError('Bitte Größe, Gewicht und Alter ausfüllen');
+        return;
+      }
+
+      if (!config.serverUrl) {
+        showError('Server nicht konfiguriert');
+        return;
+      }
+
+      showLoading(true);
+      try {
+        await apiCall('PUT', '/profile', {
+          height_cm: height,
+          weight_kg: weight,
+          age,
+          gender,
+          activity_level: activity,
+          goal
+        });
+
+        const macrosRes = await apiCall('GET', '/calculate/macros');
+        showLoading(false);
+
+        if (macrosRes && macrosRes.success && macrosRes.data) {
+          const m = macrosRes.data;
+          els.profileResult.classList.add('show');
+          els.resultBmr.textContent = m.bmr + ' kcal';
+          els.resultTdee.textContent = m.tdee + ' kcal';
+          els.resultKcal.textContent = m.targetKcal + ' kcal';
+          els.resultProtein.textContent = m.macros.protein_g + ' g';
+          els.resultFat.textContent = m.macros.fat_g + ' g';
+          els.resultCarbs.textContent = m.macros.carbs_g + ' g';
+        }
+
+        // Update dashboard
+        loadDashboard();
+      } catch (e) {
+        showLoading(false);
+        showError('Fehler beim Berechnen');
+      }
+    });
+
+    // ============ ANALYSE SCREEN ============
+    async function loadStats() {
+      if (!config.serverUrl) return;
+      try {
+        // Load analysis data
+        const res = await apiCall('GET', '/analysis/latest');
+        const dailyCard = document.getElementById('analyseDailyCard');
+        const weeklyCard = document.getElementById('analyseWeeklyCard');
+        const analyseNext = document.getElementById('analyseNext');
+
+        // Update countdown
+        if (analyseNext) {
+          const now = new Date();
+          const berlin = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Berlin' }));
+          const hour = berlin.getHours();
+          const day = berlin.getDay();
+          let nextText;
+          if (hour < 22) {
+            const mins = berlin.getMinutes();
+            const h = 22 - hour - (mins > 0 ? 0 : 1);
+            const m = mins > 0 ? 60 - mins : 0;
+            nextText = `Nächste Analyse 22:00 (in ${h}h ${m}m) | Training So 21:00`;
+          } else if (day === 0 && hour < 21) {
+            // It's Sunday before 21:00
+            const mins = berlin.getMinutes();
+            const h = 21 - hour - (mins > 0 ? 0 : 1);
+            const m = mins > 0 ? 60 - mins : 0;
+            nextText = `Training Report heute 21:00 (in ${h}h ${m}m) | Nächste Analyse Mo 22:00`;
+          } else {
+            nextText = 'Nächste Analyse morgen 22:00 | Training So 21:00';
+          }
+          analyseNext.textContent = nextText;
+        }
+
+        // Render daily analysis
+        if (res && res.success && res.data && res.data.daily) {
+          const d = res.data.daily;
+          const scoreColor = d.score >= 70 ? 'var(--accent)' : d.score >= 40 ? '#ff9800' : '#f44336';
+          const scorePct = Math.min(100, d.score);
+          let suggestionsHtml = '';
+          if (d.content && d.content.suggestions && d.content.suggestions.length) {
+            suggestionsHtml = '<div class="analyse-suggestions"><div class="analyse-suggestions-title">💡 Vorschläge</div>';
+            d.content.suggestions.forEach(s => {
+              suggestionsHtml += '<div class="analyse-suggestion">' + s + '</div>';
+            });
+            suggestionsHtml += '</div>';
+          }
+          dailyCard.innerHTML = `
+            <div class="analyse-date">${d.date}</div>
+            <div class="analyse-text">${d.content.text || ''}</div>
+            <div class="analyse-score">
+              <div class="analyse-score-bar"><div class="analyse-score-fill" style="width:${scorePct}%;background:${scoreColor}"></div></div>
+              <div class="analyse-score-val" style="color:${scoreColor}">${d.score}/100</div>
+            </div>
+            ${suggestionsHtml}
+            ${d.content.summary ? '<div class="analyse-summary">📊 ' + d.content.summary + '</div>' : ''}
+          `;
+        } else {
+          dailyCard.innerHTML = '<div class="analyse-empty">Keine Analyse vorhanden<span>Die tägliche Analyse läuft um 22:00 Uhr</span></div>';
+        }
+
+        // Render weekly analysis
+        if (res && res.success && res.data && res.data.weekly) {
+          const w = res.data.weekly;
+          const scoreColor = w.score >= 70 ? 'var(--accent)' : w.score >= 40 ? '#ff9800' : '#f44336';
+          const scorePct = Math.min(100, w.score);
+          let suggestionsHtml = '';
+          if (w.content && w.content.suggestions && w.content.suggestions.length) {
+            suggestionsHtml = '<div class="analyse-suggestions"><div class="analyse-suggestions-title">💡 Vorschläge</div>';
+            w.content.suggestions.forEach(s => {
+              suggestionsHtml += '<div class="analyse-suggestion">' + s + '</div>';
+            });
+            suggestionsHtml += '</div>';
+          }
+          weeklyCard.innerHTML = `
+            <div class="analyse-date">${w.date} (Woche ab ${w.week_start})</div>
+            <div class="analyse-text">${w.content.text || ''}</div>
+            <div class="analyse-score">
+              <div class="analyse-score-bar"><div class="analyse-score-fill" style="width:${scorePct}%;background:${scoreColor}"></div></div>
+              <div class="analyse-score-val" style="color:${scoreColor}">${w.score}/100</div>
+            </div>
+            ${suggestionsHtml}
+            ${w.content.summary ? '<div class="analyse-summary">📊 ' + w.content.summary + '</div>' : ''}
+          `;
+        } else {
+          weeklyCard.innerHTML = '<div class="analyse-empty">Keine Wochenanalyse vorhanden<span>Die Wochenanalyse läuft sonntags um 20:00 Uhr</span></div>';
+        }
+
+        // Render training weekly analysis
+        const trainingCard = document.getElementById('analyseTrainingCard');
+        if (res && res.success && res.data && res.data.trainingWeekly) {
+          const tw = res.data.trainingWeekly;
+          const scoreColor = tw.score >= 70 ? 'var(--accent)' : tw.score >= 40 ? '#ff9800' : '#f44336';
+          const scorePct = Math.min(100, tw.score);
+          trainingCard.innerHTML = `
+            <div class="analyse-date">${tw.date}</div>
+            <div class="analyse-text" style="white-space:pre-wrap;font-size:13px">${tw.content.text || ''}</div>
+            <div class="analyse-score">
+              <div class="analyse-score-bar"><div class="analyse-score-fill" style="width:${scorePct}%;background:${scoreColor}"></div></div>
+              <div class="analyse-score-val" style="color:${scoreColor}">${tw.score}/100</div>
+            </div>
+          `;
+        } else {
+          trainingCard.innerHTML = '<div class="analyse-empty">Kein Training Report vorhanden<span>Der Report läuft sonntags um 21:00 Uhr</span></div>';
+        }
+      } catch (e) {
+        console.error('Failed to load analyse:', e);
+        document.getElementById('analyseDailyCard').innerHTML = '<div class="analyse-empty">Fehler beim Laden</div>';
+      }
+    }
+
+    function showDayDetail(date, weekData) {
+      const day = weekData.days.find(d => d.date === date);
+      if (!day) return;
+      document.getElementById('statsWeekView').style.display = 'none';
+      document.getElementById('statsDayView').style.display = 'block';
+      const targets = weekData.targets ? weekData.targets.macros : null;
+      const dayKcal = Math.round(day.totals.kcal);
+      const dayProtein = day.totals.protein.toFixed(1);
+      const dayFat = day.totals.fat.toFixed(1);
+      const dayCarbs = day.totals.carbs.toFixed(1);
+      let targetKcal = targets ? targets.protein_g * 4 + targets.fat_g * 9 + targets.carbs_g * 4 : dayKcal;
+      let targetProtein = targets ? targets.protein_g : 0;
+      let targetFat = targets ? targets.fat_g : 0;
+      let targetCarbs = targets ? targets.carbs_g : 0;
+      let html = '<div class="stats-detail-title">' + date + '</div>';
+      if (day.hasLogs) {
+        html += '<div class="stats-detail-row"><span class="stats-detail-label">Kalorien</span><span class="stats-detail-val" style="color:var(--kcal)">' + dayKcal + ' / ' + Math.round(targetKcal) + ' kcal</span></div>';
+        html += '<div class="stats-detail-row"><span class="stats-detail-label">Protein</span><span class="stats-detail-val" style="color:var(--protein)">' + dayProtein + 'g / ' + targetProtein + 'g</span></div>';
+        html += '<div class="stats-detail-row"><span class="stats-detail-label">Fett</span><span class="stats-detail-val" style="color:var(--fat)">' + dayFat + 'g / ' + targetFat + 'g</span></div>';
+        html += '<div class="stats-detail-row"><span class="stats-detail-label">Kohlenhydrate</span><span class="stats-detail-val" style="color:var(--carbs)">' + dayCarbs + 'g / ' + targetCarbs + 'g</span></div>';
+        html += '<div class="stats-detail-row"><span class="stats-detail-label">Eintraege</span><span class="stats-detail-val">' + day.entryCount + '</span></div>';
+        if (day.weight_kg) {
+          html += '<div class="stats-detail-row"><span class="stats-detail-label">Gewicht</span><span class="stats-detail-val">' + day.weight_kg + ' kg</span></div>';
+        }
+      } else {
+        html += '<div class="stats-empty">Keine Eintraege an diesem Tag</div>';
+      }
+      document.getElementById('statsDayDetail').innerHTML = html;
+    }
+async function loadProfile() {
+      if (!config.serverUrl) return;
+      try {
+        const res = await apiCall('GET', '/profile');
+        if (res && res.success && res.data && res.data.height_cm) {
+          const p = res.data;
+          els.profileHeight.value = p.height_cm || '';
+          els.profileWeight.value = p.weight_kg || '';
+          els.profileAge.value = p.age || '';
+          els.profileGender.value = p.gender || 'male';
+          els.profileActivity.value = p.activity_level || 'moderate';
+          currentGoal = p.goal || 'maintenance';
+
+          document.querySelectorAll('.goal-opt').forEach(o => {
+            o.classList.toggle('active', o.dataset.goal === currentGoal);
+          });
+
+          // Show result if already calculated
+          const macrosRes = await apiCall('GET', '/calculate/macros');
+          if (macrosRes && macrosRes.success && macrosRes.data) {
+            const m = macrosRes.data;
+            els.profileResult.classList.add('show');
+            els.resultBmr.textContent = m.bmr + ' kcal';
+            els.resultTdee.textContent = m.tdee + ' kcal';
+            els.resultKcal.textContent = m.targetKcal + ' kcal';
+            els.resultProtein.textContent = m.macros.protein_g + ' g';
+            els.resultFat.textContent = m.macros.fat_g + ' g';
+            els.resultCarbs.textContent = m.macros.carbs_g + ' g';
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load profile:', e);
+      }
+    }
+
+    // Init
+    els.currentDate.textContent = fmtDate(currentDate);
+    updateConnStatus();
+    loadDay(currentDate).then(renderFoodList).then(updateTotals);
+    loadDashboard();
+
+    // ============ TRAINING SCREEN ============
+    let trainWorkouts = [];
+    let trainExerciseLibrary = [];
+    let currentWorkoutId = null;
+    let selectedExName = '';
+    let editExId = null;
+
+    // Nav tab training
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(tab + 'Screen').classList.add('active');
+        if (tab === 'dashboard') loadDashboard();
+        if (tab === 'weight') loadWeightScreen();
+        if (tab === 'profile') loadProfile();
+        if (tab === 'stats') loadStats();
+        if (tab === 'training') loadTrainingScreen();
+      });
+    });
+
+    async function loadTrainingScreen() {
+      if (!config.serverUrl) return;
+      document.getElementById('trainWorkoutDetail').style.display = 'none';
+      document.getElementById('trainWorkoutList').style.display = 'block';
+      currentWorkoutId = null;
+      try {
+        const res = await apiCall('GET', '/stats/training?days=30');
+        if (res && res.success && res.data) {
+          const d = res.data;
+          document.getElementById('trainTotalWorkouts').textContent = d.totals.workouts;
+          document.getElementById('trainAvgDuration').textContent = d.totals.avgDuration || '--';
+          trainWorkouts = d.workouts || [];
+          renderTrainWorkoutList();
+        }
+      } catch (e) {
+        console.error('Failed to load training stats:', e);
+      }
+    }
+
+    function renderTrainWorkoutList() {
+      const list = document.getElementById('trainWorkoutList');
+      if (trainWorkouts.length === 0) {
+        list.innerHTML = '<div class="train-empty">Keine Workouts vorhanden</div>';
+        return;
+      }
+      list.innerHTML = trainWorkouts.map(w => {
+        const exCount = w.exercises ? w.exercises.length : 0;
+        const exTags = (w.exercises || []).slice(0, 4).map(e => `<span class="train-exercise-tag">${e.name}</span>`).join('');
+        const more = exCount > 4 ? `<span class="train-exercise-tag">+${exCount - 4}</span>` : '';
+        return `
+          <div class="train-workout-card" data-id="${w.id}">
+            <div class="train-workout-header">
+              <span class="train-workout-date">${fmtDate(w.date)}</span>
+              <span class="train-workout-type">${w.type || 'full'}</span>
+            </div>
+            <div class="train-workout-meta">${w.duration_min || 0} min · ${exCount} Übungen</div>
+            ${exCount > 0 ? `<div class="train-workout-exercises">${exTags}${more}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+      list.querySelectorAll('.train-workout-card').forEach(card => {
+        card.addEventListener('click', () => openTrainWorkoutDetail(parseInt(card.dataset.id)));
+      });
+    }
+
+    async function openTrainWorkoutDetail(workoutId) {
+      currentWorkoutId = workoutId;
+      try {
+        const res = await apiCall('GET', `/workouts/${workoutId}`);
+        if (res && res.success && res.data) {
+          const w = res.data;
+          document.getElementById('trainWorkoutList').style.display = 'none';
+          document.getElementById('trainWorkoutDetail').style.display = 'block';
+          document.getElementById('trainDetailTitle').textContent = (w.type || 'full').charAt(0).toUpperCase() + (w.type || 'full').slice(1) + ' Workout';
+          document.getElementById('trainDetailDateInput').value = w.date;
+          document.getElementById('trainDetailDuration').textContent = (w.duration_min || 0) + ' min';
+          renderTrainExerciseList(w.exercises || []);
+        }
+      } catch (e) {
+        showError('Fehler beim Laden des Workouts');
+      }
+    }
+
+    function renderTrainExerciseList(exercises) {
+      const list = document.getElementById('trainExerciseList');
+      if (exercises.length === 0) {
+        list.innerHTML = '<div class="train-no-exercises">Keine Übungen eingetragen</div>';
+        return;
+      }
+      list.innerHTML = exercises.map(ex => `
+        <div class="train-exercise-row" data-exid="${ex.id}">
+          <div>
+            <div class="train-ex-name">${ex.name}</div>
+            <div class="train-ex-details">${ex.sets} × ${ex.reps} · RPE ${ex.rpe || '-'}</div>
+          </div>
+          <div class="train-ex-weight">${ex.weight_kg > 0 ? ex.weight_kg + ' kg' : ''}</div>
+          <button class="train-ex-del" data-id="${ex.id}">×</button>
+        </div>
+      `).join('');
+      list.querySelectorAll('.train-ex-del').forEach(btn => {
+        btn.addEventListener('click', async e => {
+          e.stopPropagation();
+          if (!config.serverUrl) return;
+          try {
+            await apiCall('DELETE', `/exercises/${btn.dataset.id}`);
+            openTrainWorkoutDetail(currentWorkoutId);
+          } catch (e) {
+            showError('Fehler beim Löschen');
+          }
+        });
+      });
+      list.querySelectorAll('.train-exercise-row').forEach(row => {
+        row.addEventListener('click', e => {
+          if (e.target.classList.contains('train-ex-del')) return;
+          const exId = row.dataset.exid;
+          const ex = exercises.find(x => x.id == exId);
+          if (!ex) return;
+          editExId = exId;
+          document.getElementById('exFormTitle').textContent = 'Übung bearbeiten';
+          document.getElementById('exFormSets').value = ex.sets;
+          document.getElementById('exFormReps').value = ex.reps;
+          document.getElementById('exFormWeight').value = ex.weight_kg || '';
+          document.getElementById('exFormRpe').value = ex.rpe || '';
+          document.getElementById('exFormNotes').value = ex.notes || '';
+          document.getElementById('exFormModal').classList.add('show');
+        });
+      });
+    }
+
+    document.getElementById('trainDetailBack').addEventListener('click', () => {
+      document.getElementById('trainWorkoutDetail').style.display = 'none';
+      document.getElementById('trainWorkoutList').style.display = 'block';
+      currentWorkoutId = null;
+    });
+
+    // Copy workout button
+    document.getElementById('copyWorkoutBtn').addEventListener('click', async () => {
+      if (!currentWorkoutId || !config.serverUrl) return;
+      try {
+        const res = await apiCall('GET', `/workouts/${currentWorkoutId}`);
+        if (!res || !res.success || !res.data) return;
+        const orig = res.data;
+        const today = new Date().toISOString().split('T')[0];
+        const createRes = await apiCall('POST', '/workouts', {
+          date: today,
+          type: orig.type || 'full',
+          duration_min: orig.duration_min,
+          notes: orig.notes || ''
+        });
+        if (createRes && createRes.success && createRes.data) {
+          const newId = createRes.data.id;
+          for (const ex of (orig.exercises || [])) {
+            await apiCall('POST', `/workouts/${newId}/exercises`, {
+              name: ex.name,
+              sets: ex.sets,
+              reps: ex.reps,
+              weight_kg: ex.weight_kg,
+              rpe: ex.rpe,
+              notes: ex.notes || ''
+            });
+          }
+          openTrainWorkoutDetail(newId);
+        }
+      } catch (e) {
+        showError('Fehler beim Kopieren');
+      }
+    });
+
+    // Delete workout button
+    document.getElementById('deleteWorkoutBtn').addEventListener('click', async () => {
+      if (!currentWorkoutId || !config.serverUrl) return;
+      if (!confirm('Workout wirklich löschen?')) return;
+      try {
+        await apiCall('DELETE', `/workouts/${currentWorkoutId}`);
+        document.getElementById('trainWorkoutDetail').style.display = 'none';
+        document.getElementById('trainWorkoutList').style.display = 'block';
+        currentWorkoutId = null;
+        loadTrainingScreen();
+      } catch (e) {
+        showError('Fehler beim Löschen');
+      }
+    });
+
+
+
+    // Date input change — save on change
+    document.getElementById('trainDetailDateInput').addEventListener('change', async () => {
+      if (!currentWorkoutId || !config.serverUrl) return;
+      const newDate = document.getElementById('trainDetailDateInput').value;
+      if (!newDate) return;
+      try {
+        await apiCall('PUT', `/workouts/${currentWorkoutId}`, { date: newDate });
+        loadTrainingScreen();
+      } catch (e) {
+        showError('Fehler beim Aktualisieren');
+      }
+    });
+
+    // New workout modal
+    document.getElementById('newWorkoutBtn').addEventListener('click', () => {
+      document.getElementById('newWorkoutDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('newWorkoutDuration').value = '';
+      document.getElementById('newWorkoutNotes').value = '';
+      document.querySelectorAll('.workout-type-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector('.workout-type-btn[data-type="full"]').classList.add('active');
+      document.getElementById('newWorkoutModal').classList.add('show');
+    });
+
+    document.querySelectorAll('.workout-type-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.workout-type-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.getElementById('cancelNewWorkout').addEventListener('click', () => {
+      document.getElementById('newWorkoutModal').classList.remove('show');
+    });
+
+    document.getElementById('confirmNewWorkout').addEventListener('click', async () => {
+      const date = document.getElementById('newWorkoutDate').value;
+      const type = document.querySelector('.workout-type-btn.active').dataset.type;
+      const duration = parseInt(document.getElementById('newWorkoutDuration').value) || null;
+      const notes = document.getElementById('newWorkoutNotes').value;
+
+      if (!date) {
+        showError('Bitte Datum auswählen');
+        return;
+      }
+      if (!config.serverUrl) {
+        showError('Server nicht konfiguriert');
+        return;
+      }
+      try {
+        const res = await apiCall('POST', '/workouts', { date, type, duration_min: duration, notes });
+        if (res && res.success && res.data) {
+          document.getElementById('newWorkoutModal').classList.remove('show');
+          openTrainWorkoutDetail(res.data.id);
+        }
+      } catch (e) {
+        showError('Fehler beim Erstellen');
+      }
+    });
+
+    // Add exercise to workout
+    document.getElementById('addExToWorkoutBtn').addEventListener('click', async () => {
+      if (!currentWorkoutId) return;
+      editExId = null;
+      document.getElementById('exFormTitle').textContent = 'Übung hinzufügen';
+      try {
+        const libRes = await apiCall('GET', '/exercises/library');
+        if (libRes && libRes.success) {
+          trainExerciseLibrary = libRes.data;
+          renderExPickerList('');
+          document.getElementById('exPicker').classList.add('show');
+        }
+      } catch (e) {
+        showError('Fehler beim Laden der Übungen');
+      }
+    });
+
+    // Exercise picker
+    document.getElementById('exPickerClose').addEventListener('click', () => {
+      document.getElementById('exPicker').classList.remove('show');
+      editExId = null;
+    });
+
+    document.getElementById('exPickerSearch').addEventListener('input', e => {
+      renderExPickerList(e.target.value);
+    });
+
+    document.querySelectorAll('.ex-picker-cat').forEach(cat => {
+      cat.addEventListener('click', () => {
+        document.querySelectorAll('.ex-picker-cat').forEach(c => c.classList.remove('active'));
+        cat.classList.add('active');
+        renderExPickerList(document.getElementById('exPickerSearch').value, cat.dataset.cat);
+      });
+    });
+
+    function renderExPickerList(query = '', category = '') {
+      const list = document.getElementById('exPickerList');
+      let filtered = trainExerciseLibrary;
+      if (category) {
+        filtered = filtered.filter(e => e.category === category);
+      }
+      if (query) {
+        const q = query.toLowerCase();
+        filtered = filtered.filter(e => e.name.toLowerCase().includes(q) || (e.muscle_group || '').toLowerCase().includes(q));
+      }
+      if (filtered.length === 0) {
+        list.innerHTML = '<div style="padding:20px;text-align:center;color:#888;font-size:14px">Keine Übungen gefunden</div>';
+        return;
+      }
+      list.innerHTML = filtered.map(e => `
+        <div class="ex-picker-item" data-name="${e.name}">
+          <div class="ex-picker-item-name">${e.name}</div>
+          <div class="ex-picker-item-meta">${e.muscle_group || e.category}</div>
+        </div>
+      `).join('');
+      list.querySelectorAll('.ex-picker-item').forEach(item => {
+        item.addEventListener('click', () => {
+          selectedExName = item.dataset.name;
+          document.getElementById('exFormTitle').textContent = selectedExName;
+          document.getElementById('exFormSets').value = '3';
+          document.getElementById('exFormReps').value = '10';
+          document.getElementById('exFormWeight').value = '0';
+          document.getElementById('exFormRpe').value = '';
+          document.getElementById('exFormNotes').value = '';
+          document.getElementById('exPicker').classList.remove('show');
+          document.getElementById('exFormModal').classList.add('show');
+        });
+      });
+    }
+
+    document.getElementById('cancelExForm').addEventListener('click', () => {
+      document.getElementById('exFormModal').classList.remove('show');
+      editExId = null;
+      selectedExName = '';
+      document.getElementById('exFormTitle').textContent = 'Übung hinzufügen';
+    });
+
+    document.getElementById('confirmExForm').addEventListener('click', async () => {
+      if (!currentWorkoutId) return;
+      const sets = parseInt(document.getElementById('exFormSets').value) || 3;
+      const reps = parseInt(document.getElementById('exFormReps').value) || 10;
+      const weight_kg = parseFloat(document.getElementById('exFormWeight').value) || 0;
+      const rpe = parseInt(document.getElementById('exFormRpe').value) || null;
+      const notes = document.getElementById('exFormNotes').value;
+
+
+      try {
+        if (editExId) {
+          // Editing existing exercise
+          await apiCall('PUT', `/exercises/${editExId}`, {
+            sets,
+            reps,
+            weight_kg,
+            rpe,
+            notes
+          });
+        } else {
+          // New exercise
+          if (!selectedExName) return;
+          await apiCall('POST', `/workouts/${currentWorkoutId}/exercises`, {
+            name: selectedExName,
+            sets,
+            reps,
+            weight_kg,
+            rpe,
+            notes
+          });
+        }
+        document.getElementById('exFormModal').classList.remove('show');
+        editExId = null;
+        selectedExName = '';
+        document.getElementById('exFormTitle').textContent = 'Übung hinzufügen';
+        openTrainWorkoutDetail(currentWorkoutId);
+      } catch (e) {
+        showError(editExId ? 'Fehler beim Aktualisieren' : 'Fehler beim Hinzufügen');
+      }
+    });
+  </script>
+</body>
+</html>

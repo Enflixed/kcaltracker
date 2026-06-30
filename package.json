@@ -1,0 +1,18 @@
+{
+  "name": "kcaltrack",
+  "version": "2.0.0",
+  "description": "Ernährungstracker mit OpenFoodFacts API",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.4",
+    "@capacitor/cli": "^8.3.4",
+    "@capacitor/core": "^8.3.4"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
